@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import { MongoClient, ServerApiVersion, ObjectId } from "mongodb";
+import { validateObjectId } from "./middleware/validateObjectId.js";
 
 dotenv.config();
 
@@ -132,10 +133,9 @@ async function run() {
     });
 
     // 5. GET /tasks/:id (Task Details)
-    app.get("/tasks/:id", async (req, res) => {
+    app.get("/tasks/:id", validateObjectId, async (req, res) => {
       try {
         const id = req.params.id;
-        if (!ObjectId.isValid(id)) return res.status(400).send({ error: "Invalid ID" });
         const query = { _id: new ObjectId(id) };
         const result = await tasksCollection.findOne(query);
         if (!result) return res.status(404).send({ error: "Task not found" });
@@ -146,11 +146,10 @@ async function run() {
     });
 
     // 6. PUT /tasks/:id (Update a task)
-    app.put("/tasks/:id", async (req, res) => {
+    app.put("/tasks/:id", validateObjectId, async (req, res) => {
       try {
         const id = req.params.id;
         const updatedTask = req.body;
-        if (!ObjectId.isValid(id)) return res.status(400).send({ error: "Invalid ID" });
         if (!updatedTask.title || !updatedTask.description) {
           return res.status(400).send({ error: "Title and description are required" });
         }
@@ -174,10 +173,9 @@ async function run() {
     });
 
     // 7. DELETE /tasks/:id (Delete a task)
-    app.delete("/tasks/:id", async (req, res) => {
+    app.delete("/tasks/:id", validateObjectId, async (req, res) => {
       try {
         const id = req.params.id;
-        if (!ObjectId.isValid(id)) return res.status(400).send({ error: "Invalid ID" });
         const query = { _id: new ObjectId(id) };
         const result = await tasksCollection.deleteOne(query);
         res.send(result);
@@ -187,10 +185,9 @@ async function run() {
     });
 
     // 8. PATCH /tasks/:id/bid (Increment bids count)
-    app.patch("/tasks/:id/bid", async (req, res) => {
+    app.patch("/tasks/:id/bid", validateObjectId, async (req, res) => {
       try {
         const id = req.params.id;
-        if (!ObjectId.isValid(id)) return res.status(400).send({ error: "Invalid ID" });
         const filter = { _id: new ObjectId(id) };
         const updateDoc = {
           $inc: { bids_count: 1 }
@@ -203,12 +200,11 @@ async function run() {
     });
 
     // 9. PATCH /tasks/:id/status (Update task lifecycle status)
-    app.patch("/tasks/:id/status", async (req, res) => {
+    app.patch("/tasks/:id/status", validateObjectId, async (req, res) => {
       try {
         const id = req.params.id;
         const { status, hiredFreelancer } = req.body;
         const allowedStatuses = ["open", "in-progress", "completed", "cancelled"];
-        if (!ObjectId.isValid(id)) return res.status(400).send({ error: "Invalid ID" });
         if (!allowedStatuses.includes(status)) {
           return res.status(400).send({ error: "Invalid status value" });
         }
@@ -231,11 +227,10 @@ async function run() {
     });
 
     // 10. POST /tasks/:id/bids (Create a bid record and increment task bids_count)
-    app.post("/tasks/:id/bids", async (req, res) => {
+    app.post("/tasks/:id/bids", validateObjectId, async (req, res) => {
       try {
         const id = req.params.id;
         const { bidAmount, deliveryDays, proposal, freelancerEmail, freelancerName } = req.body;
-        if (!ObjectId.isValid(id)) return res.status(400).send({ error: "Invalid ID" });
         if (!bidAmount || !deliveryDays || !proposal) {
           return res.status(400).send({ error: "Missing bidAmount, deliveryDays, or proposal" });
         }
