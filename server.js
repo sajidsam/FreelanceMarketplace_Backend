@@ -33,6 +33,14 @@ async function run() {
       res.send("Freelance Market Server is running");
     });
 
+    app.get("/health", (req, res) => {
+      res.status(200).json({
+        status: "ok",
+        uptime: process.uptime(),
+        timestamp: new Date().toISOString(),
+      });
+    });
+
     // 1. POST /tasks (Add a new task)
     app.post("/tasks", async (req, res) => {
       try {
