@@ -279,6 +279,24 @@ async function run() {
       }
     });
 
+    // 12. GET /stats (Marketplace summary counters)
+    app.get("/stats", async (req, res) => {
+      try {
+        const [totalTasks, openTasks, totalBids, categories] = await Promise.all([
+          tasksCollection.countDocuments(),
+          tasksCollection.countDocuments({ status: { $ne: "completed" } }),
+          bidsCollection.countDocuments(),
+          tasksCollection.aggregate([
+            { $group: { _id: "$category", count: { $sum: 1 } } },
+          ]).toArray(),
+        ]);
+
+        res.json({ totalTasks, openTasks, totalBids, categories });
+      } catch (error) {
+        res.status(500).send({ error: "Failed to fetch marketplace stats" });
+      }
+    });
+
   } finally {
     // Ensures that the client will close when you finish/error
     // await client.close();
