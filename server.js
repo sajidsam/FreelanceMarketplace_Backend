@@ -297,6 +297,27 @@ async function run() {
       }
     });
 
+    // 13. PATCH /bids/:id/status (Approve or reject a submitted bid)
+    app.patch("/bids/:id/status", validateObjectId, async (req, res) => {
+      try {
+        const id = req.params.id;
+        const { status } = req.body;
+        const allowed = ["Pending Approval", "Approved", "Rejected"];
+        if (!allowed.includes(status)) {
+          return res.status(400).send({ error: "Invalid bid status" });
+        }
+
+        const result = await bidsCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $set: { status, updatedAt: new Date().toISOString() } }
+        );
+        if (result.matchedCount === 0) return res.status(404).send({ error: "Bid not found" });
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({ error: "Failed to update bid status" });
+      }
+    });
+
   } finally {
     // Ensures that the client will close when you finish/error
     // await client.close();
