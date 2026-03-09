@@ -318,6 +318,17 @@ async function run() {
       }
     });
 
+    // 404 & error fallback handlers
+    app.use((req, res) => {
+      res.status(404).json({ error: `Route not found: ${req.method} ${req.originalUrl}` });
+    });
+
+    app.use((err, req, res, next) => {
+      console.error("Unhandled server error:", err);
+      if (res.headersSent) return next(err);
+      res.status(500).json({ error: "Internal server error" });
+    });
+
   } finally {
     // Ensures that the client will close when you finish/error
     // await client.close();
