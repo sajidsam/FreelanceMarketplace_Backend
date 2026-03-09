@@ -42,3 +42,5 @@ npm run dev
 | `PATCH` | `/tasks/:id/status` | Update task status (`open`, `in-progress`, `completed`, `cancelled`) |
 | `POST` | `/tasks/:id/bids` | Submit a bid record and increment `bids_count` |
 | `GET` | `/bids/:email` | Fetch bids submitted by a freelancer email |
+| `PATCH` | `/bids/:id/status` | Approve or reject a bid (`Pending Approval`, `Approved`, `Rejected`) |
+| `GET` | `/stats` | Marketplace summary counts (tasks, open tasks, bids, categories) |
