@@ -28,6 +28,7 @@ async function run() {
 
     const db = client.db("freelanceMarket");
     const tasksCollection = db.collection("tasks");
+    const bidsCollection = db.collection("bids");
 
     app.get("/", (req, res) => {
       res.send("Freelance Market Server is running");
@@ -198,6 +199,88 @@ async function run() {
         res.send(result);
       } catch (error) {
         res.status(500).send({ error: "Failed to increment bid" });
+      }
+    });
+
+    // 9. PATCH /tasks/:id/status (Update task lifecycle status)
+    app.patch("/tasks/:id/status", async (req, res) => {
+      try {
+        const id = req.params.id;
+        const { status, hiredFreelancer } = req.body;
+        const allowedStatuses = ["open", "in-progress", "completed", "cancelled"];
+        if (!ObjectId.isValid(id)) return res.status(400).send({ error: "Invalid ID" });
+        if (!allowedStatuses.includes(status)) {
+          return res.status(400).send({ error: "Invalid status value" });
+        }
+
+        const updateFields = {
+          status,
+          updatedAt: new Date().toISOString(),
+        };
+        if (hiredFreelancer) updateFields.hiredFreelancer = hiredFreelancer;
+
+        const result = await tasksCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $set: updateFields }
+        );
+        if (result.matchedCount === 0) return res.status(404).send({ error: "Task not found" });
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({ error: "Failed to update task status" });
+      }
+    });
+
+    // 10. POST /tasks/:id/bids (Create a bid record and increment task bids_count)
+    app.post("/tasks/:id/bids", async (req, res) => {
+      try {
+        const id = req.params.id;
+        const { bidAmount, deliveryDays, proposal, freelancerEmail, freelancerName } = req.body;
+        if (!ObjectId.isValid(id)) return res.status(400).send({ error: "Invalid ID" });
+        if (!bidAmount || !deliveryDays || !proposal) {
+          return res.status(400).send({ error: "Missing bidAmount, deliveryDays, or proposal" });
+        }
+
+        const task = await tasksCollection.findOne({ _id: new ObjectId(id) });
+        if (!task) return res.status(404).send({ error: "Task not found" });
+
+        const bidDoc = {
+          taskId: id,
+          taskTitle: task.title,
+          taskCategory: task.category,
+          budget: task.budget,
+          clientName: task.client || "Client",
+          bidAmount,
+          deliveryDays,
+          proposal: String(proposal).trim(),
+          freelancerEmail: freelancerEmail || null,
+          freelancerName: freelancerName || "Freelancer",
+          status: "Pending Approval",
+          submittedAt: new Date().toISOString(),
+        };
+
+        const insertResult = await bidsCollection.insertOne(bidDoc);
+        await tasksCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $inc: { bids_count: 1 } }
+        );
+
+        res.status(201).send({ insertedId: insertResult.insertedId, bid: bidDoc });
+      } catch (error) {
+        res.status(500).send({ error: "Failed to submit bid" });
+      }
+    });
+
+    // 11. GET /bids/:email (Get bids submitted by a freelancer)
+    app.get("/bids/:email", async (req, res) => {
+      try {
+        const email = req.params.email;
+        const result = await bidsCollection
+          .find({ freelancerEmail: email })
+          .sort({ submittedAt: -1 })
+          .toArray();
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({ error: "Failed to fetch bids" });
       }
     });
 
