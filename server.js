@@ -53,11 +53,33 @@ async function run() {
       }
     });
 
-    // 2. GET /tasks (Browse Tasks)
+    // 2. GET /tasks (Browse Tasks with optional category, search, and sort filters)
     app.get("/tasks", async (req, res) => {
       try {
-        const cursor = tasksCollection.find();
-        const result = await cursor.toArray();
+        const { category, search, sort } = req.query;
+        const query = {};
+
+        if (category && category !== "all") {
+          query.category = category;
+        }
+
+        if (search && search.trim()) {
+          const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const regex = new RegExp(escaped, "i");
+          query.$or = [
+            { title: regex },
+            { description: regex },
+            { skills: regex },
+          ];
+        }
+
+        let sortOption = { _id: -1 };
+        if (sort === "deadline") sortOption = { deadline: 1 };
+        else if (sort === "bids") sortOption = { bids_count: -1 };
+        else if (sort === "budget_asc") sortOption = { budget: 1 };
+        else if (sort === "budget_desc") sortOption = { budget: -1 };
+
+        const result = await tasksCollection.find(query).sort(sortOption).toArray();
         res.send(result);
       } catch (error) {
         res.status(500).send({ error: "Failed to fetch tasks" });
