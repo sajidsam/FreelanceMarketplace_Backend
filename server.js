@@ -44,8 +44,27 @@ async function run() {
     // 1. POST /tasks (Add a new task)
     app.post("/tasks", async (req, res) => {
       try {
-        const newTask = req.body;
-        newTask.bids_count = 0;
+        const { title, category, description, deadline, budget, skills, duration, buyer_email, client } = req.body;
+        if (!title || !category || !description || !budget) {
+          return res.status(400).send({ error: "Missing required task fields (title, category, description, budget)" });
+        }
+
+        const newTask = {
+          ...req.body,
+          title: String(title).trim(),
+          category: String(category).trim(),
+          description: String(description).trim(),
+          deadline: deadline || null,
+          budget,
+          duration: duration || "1 week",
+          skills: Array.isArray(skills) ? skills : [],
+          client: client || "Anonymous Client",
+          buyer_email: buyer_email || null,
+          status: "open",
+          bids_count: 0,
+          createdAt: new Date().toISOString(),
+        };
+
         const result = await tasksCollection.insertOne(newTask);
         res.status(201).send(result);
       } catch (error) {
@@ -131,17 +150,22 @@ async function run() {
         const id = req.params.id;
         const updatedTask = req.body;
         if (!ObjectId.isValid(id)) return res.status(400).send({ error: "Invalid ID" });
+        if (!updatedTask.title || !updatedTask.description) {
+          return res.status(400).send({ error: "Title and description are required" });
+        }
         const filter = { _id: new ObjectId(id) };
         const updateDoc = {
           $set: {
-            title: updatedTask.title,
+            title: String(updatedTask.title).trim(),
             category: updatedTask.category,
-            description: updatedTask.description,
+            description: String(updatedTask.description).trim(),
             deadline: updatedTask.deadline,
-            budget: updatedTask.budget
+            budget: updatedTask.budget,
+            updatedAt: new Date().toISOString(),
           },
         };
         const result = await tasksCollection.updateOne(filter, updateDoc);
+        if (result.matchedCount === 0) return res.status(404).send({ error: "Task not found" });
         res.send(result);
       } catch (error) {
         res.status(500).send({ error: "Failed to update task" });
