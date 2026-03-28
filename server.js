@@ -9,7 +9,11 @@ dotenv.config();
 const app = express();
 const port = process.env.PORT || 5000;
 
-app.use(cors());
+const corsOrigin = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(",").map((origin) => origin.trim())
+  : "*";
+
+app.use(cors({ origin: corsOrigin }));
 app.use(express.json());
 
 const uri = process.env.MONGODB_URI || "mongodb://localhost:27017";
@@ -336,6 +340,17 @@ async function run() {
 }
 run().catch(console.dir);
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`Server running at http://localhost:${port}`);
 });
+
+async function shutdown(signal) {
+  console.log(`${signal} received, closing MongoDB connection...`);
+  server.close(async () => {
+    await client.close();
+    process.exit(0);
+  });
+}
+
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
