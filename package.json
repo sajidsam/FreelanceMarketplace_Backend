@@ -10,9 +10,10 @@
   },
   "name": "freelancemarket-server",
   "version": "1.0.0",
+  "type": "module",
   "main": "server.js",
   "scripts": {
-    "dev": "nodemon index.js",
+    "dev": "nodemon server.js",
     "start": "node server.js"
   },
   "keywords": [],

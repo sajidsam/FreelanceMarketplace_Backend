@@ -1,16 +1,159 @@
-// server.js
 import express from "express";
-import { fetchUser } from "./Controllers/Home.js"; // import controller
-const mongodb = require('mongodb');
+import cors from "cors";
+import dotenv from "dotenv";
+import { MongoClient, ServerApiVersion, ObjectId } from "mongodb";
 
+dotenv.config();
 
 const app = express();
-const port = 5000;
+const port = process.env.PORT || 5000;
 
-// route
-app.get("/", fetchUser);
+app.use(cors());
+app.use(express.json());
 
-// start server
+const uri = process.env.MONGODB_URI || "mongodb://localhost:27017";
+const client = new MongoClient(uri, {
+  serverApi: {
+    version: ServerApiVersion.v1,
+    strict: true,
+    deprecationErrors: true,
+  }
+});
+
+async function run() {
+  try {
+    // Connect the client to the server
+    await client.connect();
+    console.log("Connected successfully to MongoDB");
+
+    const db = client.db("freelanceMarket");
+    const tasksCollection = db.collection("tasks");
+
+    app.get("/", (req, res) => {
+      res.send("Freelance Market Server is running");
+    });
+
+    // 1. POST /tasks (Add a new task)
+    app.post("/tasks", async (req, res) => {
+      try {
+        const newTask = req.body;
+        newTask.bids_count = 0;
+        const result = await tasksCollection.insertOne(newTask);
+        res.status(201).send(result);
+      } catch (error) {
+        res.status(500).send({ error: "Failed to add task" });
+      }
+    });
+
+    // 2. GET /tasks (Browse Tasks)
+    app.get("/tasks", async (req, res) => {
+      try {
+        const cursor = tasksCollection.find();
+        const result = await cursor.toArray();
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({ error: "Failed to fetch tasks" });
+      }
+    });
+
+    // 3. GET /tasks/featured (Top 6 tasks by deadline)
+    app.get("/tasks/featured", async (req, res) => {
+      try {
+        // Sort by deadline ascending (most recent deadlines first)
+        const cursor = tasksCollection.find().sort({ deadline: 1 }).limit(6);
+        const result = await cursor.toArray();
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({ error: "Failed to fetch featured tasks" });
+      }
+    });
+
+    // 4. GET /tasks/my-posted/:email (User specific)
+    app.get("/tasks/my-posted/:email", async (req, res) => {
+      try {
+        const email = req.params.email;
+        const query = { buyer_email: email };
+        const cursor = tasksCollection.find(query);
+        const result = await cursor.toArray();
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({ error: "Failed to fetch your tasks" });
+      }
+    });
+
+    // 5. GET /tasks/:id (Task Details)
+    app.get("/tasks/:id", async (req, res) => {
+      try {
+        const id = req.params.id;
+        if (!ObjectId.isValid(id)) return res.status(400).send({ error: "Invalid ID" });
+        const query = { _id: new ObjectId(id) };
+        const result = await tasksCollection.findOne(query);
+        if (!result) return res.status(404).send({ error: "Task not found" });
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({ error: "Failed to fetch task" });
+      }
+    });
+
+    // 6. PUT /tasks/:id (Update a task)
+    app.put("/tasks/:id", async (req, res) => {
+      try {
+        const id = req.params.id;
+        const updatedTask = req.body;
+        if (!ObjectId.isValid(id)) return res.status(400).send({ error: "Invalid ID" });
+        const filter = { _id: new ObjectId(id) };
+        const updateDoc = {
+          $set: {
+            title: updatedTask.title,
+            category: updatedTask.category,
+            description: updatedTask.description,
+            deadline: updatedTask.deadline,
+            budget: updatedTask.budget
+          },
+        };
+        const result = await tasksCollection.updateOne(filter, updateDoc);
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({ error: "Failed to update task" });
+      }
+    });
+
+    // 7. DELETE /tasks/:id (Delete a task)
+    app.delete("/tasks/:id", async (req, res) => {
+      try {
+        const id = req.params.id;
+        if (!ObjectId.isValid(id)) return res.status(400).send({ error: "Invalid ID" });
+        const query = { _id: new ObjectId(id) };
+        const result = await tasksCollection.deleteOne(query);
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({ error: "Failed to delete task" });
+      }
+    });
+
+    // 8. PATCH /tasks/:id/bid (Increment bids count)
+    app.patch("/tasks/:id/bid", async (req, res) => {
+      try {
+        const id = req.params.id;
+        if (!ObjectId.isValid(id)) return res.status(400).send({ error: "Invalid ID" });
+        const filter = { _id: new ObjectId(id) };
+        const updateDoc = {
+          $inc: { bids_count: 1 }
+        };
+        const result = await tasksCollection.updateOne(filter, updateDoc);
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({ error: "Failed to increment bid" });
+      }
+    });
+
+  } finally {
+    // Ensures that the client will close when you finish/error
+    // await client.close();
+  }
+}
+run().catch(console.dir);
+
 app.listen(port, () => {
   console.log(`Server running at http://localhost:${port}`);
 });
